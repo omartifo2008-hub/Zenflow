@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" id="mainHtml">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ZenFlow Ultra Max - Posture Fixed</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;900&family=Inter:wght@400;700;900&display=swap');
+        :root { --main-font: 'Tajawal', sans-serif; }
+        html[lang="en"] body { font-family: 'Inter', sans-serif; }
+        body { font-family: var(--main-font); transition: all 0.3s ease; overflow: hidden; background: #f8fafc; }
+        .tab-content { display: none; height: 100%; }
+        .tab-content.active { display: block; animation: fadeIn 0.4s ease-out; }
+        .active-tab { background: #4f46e5 !important; color: white !important; transform: scale(1.05); }
+        .dark body { background: #0f172a; color: #f8fafc; }
+        .dark aside, .dark header, .dark .card { background: #1e293b !important; border-color: #334155 !important; color: white; }
+        .dark .bg-slate-50 { background: #0f172a !important; }
+        #auth-screen { position: fixed; inset: 0; background: #f1f5f9; z-index: 2000; display: flex; align-items: center; justify-content: center; }
+        .dark #auth-screen { background: #0f172a; }
+        #splash-screen { position: fixed; inset: 0; background: linear-gradient(135deg, #4f46e5, #1e1b4b); z-index: 1000; display: none; flex-direction: column; align-items: center; justify-content: center; color: white; transition: 0.8s; }
+        #report-modal { display: none; }
+        #report-modal.active { display: flex; animation: fadeIn 0.3s ease-out; }
+        .mirror { transform: scaleX(-1); }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .time-display { font-size: 4.5rem; font-weight: 900; letter-spacing: -2px; }
+        .status-badge { transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1); }
+    </style>
+</head>
+<body class="flex flex-col h-screen overflow-hidden">
+
+    <div id="auth-screen">
+        <div class="bg-white dark:bg-slate-800 p-10 rounded-[3rem] shadow-2xl w-full max-w-md text-center border card">
+            <div class="w-20 h-20 bg-indigo-600 rounded-3xl flex items-center justify-center text-white mx-auto mb-6 shadow-lg"><i data-lucide="lock" class="w-10 h-10"></i></div>
+            <h2 class="text-3xl font-black mb-2" data-t="login_title">تسجيل الدخول</h2>
+            <p class="text-slate-400 mb-8 font-bold" data-t="login_desc">أهلاً بك في النسخة الكاملة</p>
+            <input type="text" id="usernameInput" data-tp="placeholder_user" placeholder="اسم المستخدم" class="w-full p-5 bg-slate-50 dark:bg-slate-700 rounded-2xl mb-4 border-2 outline-none focus:border-indigo-500 font-bold text-center">
+            <button onclick="handleLogin()" class="w-full bg-indigo-600 text-white py-5 rounded-2xl font-black text-xl shadow-xl hover:scale-[1.02] transition-all" data-t="btn_login">دخول آمن</button>
+        </div>
+    </div>
+
+    <div id="splash-screen">
+        <div class="w-24 h-24 bg-white/20 rounded-[2.5rem] flex items-center justify-center mb-6 border border-white/30"><i data-lucide="shield-check" class="w-12 h-12 text-white"></i></div>
+        <h1 class="text-5xl font-black mb-4 tracking-tighter italic">ZenFlow <span class="text-indigo-200">MAX</span></h1>
+        <p class="mb-10 opacity-70 font-bold" id="welcome-msg" data-t="loading_msg">جاري تحميل جميع الأنظمة...</p>
+        <button onclick="startApp()" class="bg-white text-indigo-700 px-16 py-5 rounded-3xl font-black text-xl shadow-2xl hover:scale-105" data-t="btn_start_session">دخول النظام</button>
+    </div>
+
+    <header class="bg-white border-b px-8 py-4 flex justify-between items-center z-40 card">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center text-white shadow-lg"><i data-lucide="zap"></i></div>
+            <h1 class="text-xl font-black tracking-widest uppercase">ZENFLOW <span class="text-indigo-600">MAX</span></h1>
+        </div>
+        <div class="flex items-center gap-4">
+            <div class="hidden md:flex items-center gap-2 bg-slate-100 px-4 py-2 rounded-xl dark:bg-slate-800 border"><i data-lucide="user" class="w-4 h-4 text-indigo-500"></i><span id="display-user" class="font-bold">Guest</span></div>
+            <div class="hidden md:flex items-center gap-2 bg-slate-100 px-4 py-2 rounded-xl dark:bg-slate-800 border"><i data-lucide="droplets" class="w-4 h-4 text-blue-500"></i><span id="header-water" class="font-bold">0ml</span></div>
+            <div class="flex items-center gap-2 bg-slate-100 px-4 py-2 rounded-xl dark:bg-slate-800 border"><i data-lucide="bell" id="alarm-icon" class="w-4 h-4 text-slate-400"></i><div id="mini-timer" class="text-lg font-mono font-black text-indigo-600">00:00</div></div>
+            <div id="status-dot" class="w-3 h-3 bg-slate-300 rounded-full"></div>
+        </div>
+    </header>
+
+    <div class="flex flex-1 overflow-hidden">
+        <aside id="sidebar" class="w-20 lg:w-72 bg-white border-x p-4 flex flex-col gap-1 card shadow-lg z-10 overflow-y-auto">
+            <button onclick="switchTab(this, 'ai-tab')" class="tab-btn active-tab p-4 rounded-2xl flex items-center gap-4 font-bold transition-all"><i data-lucide="camera"></i> <span class="hidden lg:block" data-t="nav_ai">المراقب الذكي</span></button>
+            <button onclick="switchTab(this, 'time-tab')" class="tab-btn p-4 rounded-2xl flex items-center gap-4 text-slate-400 font-bold transition-all"><i data-lucide="alarm-clock"></i> <span class="hidden lg:block" data-t="nav_time">الوقت</span></button>
+            <button onclick="switchTab(this, 'pomo-tab')" class="tab-btn p-4 rounded-2xl flex items-center gap-4 text-slate-400 font-bold transition-all"><i data-lucide="timer"></i> <span class="hidden lg:block" data-t="nav_pomo">بومودورو</span></button>
+            <button onclick="switchTab(this, 'water-tab')" class="tab-btn p-4 rounded-2xl flex items-center gap-4 text-slate-400 font-bold transition-all"><i data-lucide="droplets"></i> <span class="hidden lg:block" data-t="nav_water">سجل المياه</span></button>
+            <button onclick="switchTab(this, 'tasks-tab')" class="tab-btn p-4 rounded-2xl flex items-center gap-4 text-slate-400 font-bold transition-all"><i data-lucide="list-todo"></i> <span class="hidden lg:block" data-t="nav_tasks">المهام</span></button>
+            <button onclick="switchTab(this, 'stretch-tab')" class="tab-btn p-4 rounded-2xl flex items-center gap-4 text-slate-400 font-bold transition-all"><i data-lucide="accessibility"></i> <span class="hidden lg:block" data-t="nav_stretch">تمارين</span></button>
+            <button onclick="switchTab(this, 'audio-tab')" class="tab-btn p-4 rounded-2xl flex items-center gap-4 text-slate-400 font-bold transition-all"><i data-lucide="music"></i> <span class="hidden lg:block" data-t="nav_audio">الأصوات</span></button>
+            <button onclick="switchTab(this, 'notes-tab')" class="tab-btn p-4 rounded-2xl flex items-center gap-4 text-slate-400 font-bold transition-all"><i data-lucide="sticky-note"></i> <span class="hidden lg:block" data-t="nav_notes">مفكرة</span></button>
+            <button onclick="switchTab(this, 'health-tab')" class="tab-btn p-4 rounded-2xl flex items-center gap-4 text-slate-400 font-bold transition-all"><i data-lucide="heart-pulse"></i> <span class="hidden lg:block" data-t="nav_health">نصائح</span></button>
+            <button onclick="switchTab(this, 'stats-tab')" class="tab-btn p-4 rounded-2xl flex items-center gap-4 text-slate-400 font-bold transition-all"><i data-lucide="activity"></i> <span class="hidden lg:block" data-t="nav_stats">إحصائيات</span></button>
+            <button onclick="switchTab(this, 'settings-tab')" class="tab-btn p-4 rounded-2xl flex items-center gap-4 text-slate-400 font-bold transition-all mt-4 border-t pt-4"><i data-lucide="settings"></i> <span class="hidden lg:block" data-t="nav_settings">إعدادات</span></button>
+            <button onclick="logout()" class="p-4 rounded-2xl flex items-center gap-4 text-red-500 font-bold transition-all"><i data-lucide="log-out"></i> <span class="hidden lg:block" data-t="nav_logout">خروج</span></button>
+        </aside>
+
+        <main class="flex-1 overflow-y-auto p-8 relative">
+            
+            <section id="ai-tab" class="tab-content active">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                    <div class="lg:col-span-8 relative bg-slate-900 rounded-[3rem] overflow-hidden aspect-video shadow-2xl border-8 border-white dark:border-slate-800">
+                        <video id="webcam" class="hidden" playsinline></video>
+                        <canvas id="canvas" class="w-full h-full object-contain mirror"></canvas>
+                    </div>
+                    <div class="lg:col-span-4 space-y-6">
+                        <div class="bg-white p-8 rounded-[2.5rem] border card shadow-sm text-center">
+                            <h3 class="text-slate-400 text-xs font-black uppercase mb-6 tracking-widest" data-t="sensors_title">مستشعرات الجسم</h3>
+                            <div class="space-y-6 font-bold text-right">
+                                <div>
+                                    <div class="flex justify-between text-sm mb-2"><span data-t="neck">الرقبة</span><span id="neck-status">--</span></div>
+                                    <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden"><div id="neck-bar" class="h-full bg-indigo-500 w-0 transition-all duration-500"></div></div>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-sm mb-2"><span data-t="shoulders">الكتفين</span><span id="sh-status">--</span></div>
+                                    <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden"><div id="sh-bar" class="h-full bg-emerald-500 w-0 transition-all duration-500"></div></div>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-sm mb-2"><span data-t="back">الظهر</span><span id="back-status">--</span></div>
+                                    <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden"><div id="back-bar" class="h-full bg-orange-500 w-0 transition-all duration-500"></div></div>
+                                </div>
+                            </div>
+                            <div id="main-status" class="mt-8 text-2xl font-black text-slate-300 status-badge" data-t="waiting">في انتظارك...</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="time-tab" class="tab-content">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-5xl mx-auto">
+                    <div class="bg-white p-10 rounded-[3.5rem] border card shadow-sm text-center">
+                        <h3 class="font-black text-slate-400 mb-6 uppercase tracking-widest" data-t="timer_title">المؤقت</h3>
+                        <div class="time-display text-indigo-600 mb-8 font-mono" id="timer-display">00:00</div>
+                        <input type="number" id="timerInput" data-tp="placeholder_mins" placeholder="الدقائق" class="w-full p-5 bg-slate-50 rounded-2xl border-2 mb-6 text-center font-bold text-2xl outline-none">
+                        <div class="flex gap-4">
+                            <button onclick="startTimer()" class="flex-1 bg-indigo-600 text-white py-5 rounded-2xl font-black shadow-lg" data-t="btn_start">ابدأ</button>
+                            <button onclick="resetTimer()" class="flex-1 bg-slate-100 text-slate-400 py-5 rounded-2xl font-black" data-t="btn_reset">تصفير</button>
+                        </div>
+                    </div>
+                    <div class="bg-white p-10 rounded-[3.5rem] border card shadow-sm text-center">
+                        <h3 class="font-black text-slate-400 mb-6 uppercase tracking-widest" data-t="alarm_title">المنبه</h3>
+                        <input type="time" id="alarmTime" class="text-5xl font-black bg-slate-50 p-6 rounded-3xl mb-6 text-indigo-600 w-full text-center outline-none">
+                        <p id="alarm-status-text" class="mb-6 text-sm font-bold text-slate-400" data-t="alarm_inactive">لا يوجد منبه نشط</p>
+                        <button id="alarmBtn" onclick="toggleAlarm()" class="w-full bg-emerald-500 text-white py-5 rounded-2xl font-black shadow-lg" data-t="btn_activate_alarm">تفعيل المنبه</button>
+                    </div>
+                </div>
+            </section>
+
+            <section id="pomo-tab" class="tab-content">
+                <div class="max-w-2xl mx-auto bg-white p-12 rounded-[4rem] border card shadow-sm text-center">
+                    <h2 class="text-3xl font-black mb-10" data-t="nav_pomo">Pomodoro</h2>
+                    <div class="time-display text-rose-500 mb-10 font-mono" id="pomo-display">25:00</div>
+                    <div class="flex gap-4 justify-center">
+                        <button onclick="startPomo(25)" class="bg-rose-500 text-white px-8 py-4 rounded-2xl font-black" data-t="btn_work">Work</button>
+                        <button onclick="startPomo(5)" class="bg-emerald-500 text-white px-8 py-4 rounded-2xl font-black" data-t="btn_break">Break</button>
+                        <button onclick="stopPomo()" class="bg-slate-200 text-slate-600 px-8 py-4 rounded-2xl font-black" data-t="btn_stop">Stop</button>
+                    </div>
+                </div>
+            </section>
+
+            <section id="water-tab" class="tab-content">
+                <div class="max-w-xl mx-auto bg-white p-10 rounded-[3rem] border card shadow-sm text-center">
+                    <i data-lucide="droplets" class="w-16 h-16 text-blue-500 mx-auto mb-6"></i>
+                    <h2 class="text-3xl font-black mb-2" data-t="water_title">متابع شرب المياه</h2>
+                    <p class="text-slate-400 mb-8 font-bold"><span data-t="goal">الهدف اليومي:</span> 3000ml</p>
+                    <div class="text-6xl font-black text-blue-600 mb-10"><span id="water-count">0</span><span class="text-2xl ml-2 text-slate-300">ml</span></div>
+                    <div class="grid grid-cols-3 gap-4">
+                        <button onclick="addWater(250)" class="p-6 bg-blue-50 rounded-3xl border-2 border-blue-100 font-black text-blue-700">+250ml</button>
+                        <button onclick="addWater(500)" class="p-6 bg-blue-50 rounded-3xl border-2 border-blue-100 font-black text-blue-700">+500ml</button>
+                        <button onclick="resetWater()" class="p-6 bg-slate-50 rounded-3xl border-2 border-slate-100 font-black text-slate-400 text-sm" data-t="btn_reset">Reset</button>
+                    </div>
+                </div>
+            </section>
+
+            <section id="tasks-tab" class="tab-content">
+                <div class="max-w-2xl mx-auto bg-white p-10 rounded-[3rem] border card shadow-sm text-right">
+                    <h2 class="text-3xl font-black mb-8" data-t="nav_tasks">المهام اليومية</h2>
+                    <div class="flex gap-3 mb-6">
+                        <input type="text" id="taskInput" data-tp="placeholder_task" placeholder="أضف مهمة جديدة" class="flex-1 p-5 bg-slate-50 rounded-2xl border-2 outline-none font-bold">
+                        <button onclick="addTask()" class="bg-indigo-600 text-white px-8 rounded-2xl font-black shadow-lg" data-t="btn_add">إضافة</button>
+                    </div>
+                    <ul id="taskList" class="space-y-4"></ul>
+                </div>
+            </section>
+
+            <section id="stretch-tab" class="tab-content">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="bg-white p-8 rounded-3xl border card shadow-sm text-center">
+                        <i data-lucide="chevrons-up" class="mx-auto mb-4 text-amber-500"></i>
+                        <h4 class="font-black text-lg mb-2" data-t="stretch1_t">تمرين الأكتاف</h4>
+                        <p class="text-sm text-slate-500 font-bold" data-t="stretch1_d">ارفع أكتافك لأعلى لمدة 5 ثواني ثم كرر 10 مرات.</p>
+                    </div>
+                    <div class="bg-white p-8 rounded-3xl border card shadow-sm text-center">
+                        <i data-lucide="refresh-cw" class="mx-auto mb-4 text-blue-500"></i>
+                        <h4 class="font-black text-lg mb-2" data-t="stretch2_t">دوران الرقبة</h4>
+                        <p class="text-sm text-slate-500 font-bold" data-t="stretch2_d">حرك رقبتك ببطء في حركة دائرية لفك الضغط.</p>
+                    </div>
+                    <div class="bg-white p-8 rounded-3xl border card shadow-sm text-center">
+                        <i data-lucide="eye" class="mx-auto mb-4 text-emerald-500"></i>
+                        <h4 class="font-black text-lg mb-2" data-t="stretch3_t">قاعدة 20-20-20</h4>
+                        <p class="text-sm text-slate-500 font-bold" data-t="stretch3_d">كل 20 دقيقة، انظر لشيء يبعد 20 قدم لمدة 20 ثانية.</p>
+                    </div>
+                </div>
+            </section>
+
+            <section id="audio-tab" class="tab-content">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <button onclick="toggleAudio('rain')" class="p-12 bg-white border card rounded-[3rem] font-black shadow-sm flex flex-col items-center gap-4">
+                        <i data-lucide="cloud-rain" class="text-blue-500 w-10 h-10"></i> Rain
+                    </button>
+                    <button onclick="toggleAudio('focus')" class="p-12 bg-white border card rounded-[3rem] font-black shadow-sm flex flex-col items-center gap-4">
+                        <i data-lucide="coffee" class="text-orange-500 w-10 h-10"></i> Focus
+                    </button>
+                    <button onclick="toggleAudio('forest')" class="p-12 bg-white border card rounded-[3rem] font-black shadow-sm flex flex-col items-center gap-4">
+                        <i data-lucide="wind" class="text-emerald-500 w-10 h-10"></i> Forest
+                    </button>
+                </div>
+            </section>
+
+            <section id="notes-tab" class="tab-content">
+                <div class="max-w-4xl mx-auto h-full flex flex-col">
+                    <textarea id="quickNote" data-tp="placeholder_note" placeholder="اكتب أفكارك السريعة هنا..." class="w-full flex-1 p-10 rounded-[3rem] border card font-bold text-xl outline-none"></textarea>
+                    <button onclick="saveNote()" class="mt-4 bg-indigo-600 text-white py-5 rounded-3xl font-black shadow-lg" data-t="btn_save_note">حفظ الملاحظة</button>
+                </div>
+            </section>
+
+            <section id="health-tab" class="tab-content">
+                <div class="space-y-6 text-right">
+                    <div class="p-8 bg-indigo-600 text-white rounded-[3rem] shadow-xl">
+                        <h3 class="text-2xl font-black mb-4" data-t="tip_title">نصيحة اليوم</h3>
+                        <p class="text-lg opacity-90 font-bold" data-t="tip_content">شرب المياه قبل القهوة الصباحية يعزز عملية التمثيل الغذائي ويحسن التركيز.</p>
+                    </div>
+                </div>
+            </section>
+
+            <section id="stats-tab" class="tab-content">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8 text-center">
+                    <div class="bg-white p-12 rounded-[3.5rem] border card shadow-sm">
+                        <h4 class="text-slate-400 font-bold mb-4 uppercase" data-t="stat_alerts">التنبيهات</h4>
+                        <p id="alertStat" class="text-7xl font-black text-red-500">0</p>
+                    </div>
+                    <div class="bg-white p-12 rounded-[3.5rem] border card shadow-sm">
+                        <h4 class="text-slate-400 font-bold mb-4 uppercase" data-t="stat_tasks">المهام المنجزة</h4>
+                        <p id="taskStat" class="text-7xl font-black text-indigo-600">0</p>
+                    </div>
+                </div>
+                <button onclick="generateReport()" class="w-full bg-indigo-600 text-white py-6 rounded-[2rem] font-black text-xl shadow-xl" data-t="btn_report">عرض التقرير التراكمي</button>
+            </section>
+
+            <section id="settings-tab" class="tab-content">
+                <div class="max-w-3xl mx-auto bg-white p-10 rounded-[3rem] border card shadow-sm space-y-8 text-right">
+                    <h2 class="text-3xl font-black" data-t="nav_settings">الإعدادات</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="p-6 bg-slate-50 rounded-3xl dark:bg-slate-800 border flex items-center justify-between">
+                            <h4 class="font-black" data-t="set_sound">التنبيه الصوتي</h4>
+                            <input type="checkbox" checked id="soundToggle" class="w-8 h-8 accent-indigo-600 cursor-pointer">
+                        </div>
+                        <div class="p-6 bg-slate-50 rounded-3xl dark:bg-slate-800 border">
+                            <div class="flex justify-between mb-2 font-black"><span data-t="set_sens">حساسية الذكاء</span><span id="sensVal">0.60</span></div>
+                            <input type="range" id="sensInput" min="0.40" max="0.80" step="0.05" value="0.60" oninput="updateSensitivity(this.value)" class="w-full accent-indigo-600 cursor-pointer">
+                        </div>
+                        <div class="p-6 bg-slate-50 rounded-3xl dark:bg-slate-800 border">
+                            <h4 class="font-black mb-3" data-t="set_lang">اللغة</h4>
+                            <select id="langSelect" onchange="changeLanguage(this.value)" class="w-full p-3 bg-transparent font-bold border rounded-xl outline-none">
+                                <option value="ar">العربية</option>
+                                <option value="en">English</option>
+                            </select>
+                        </div>
+                        <button onclick="document.documentElement.classList.toggle('dark')" class="p-6 bg-slate-800 text-white rounded-3xl font-black w-full" data-t="btn_dark">تبديل الوضع الليلي</button>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <div id="report-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 items-center justify-center p-6">
+        <div class="bg-white dark:bg-slate-800 p-10 rounded-[3.5rem] border shadow-2xl max-w-md w-full text-center">
+            <h2 class="text-3xl font-black mb-4">ZenFlow Report</h2>
+            <div id="repScore" class="text-6xl font-black mb-8 text-emerald-500">100%</div>
+            <button onclick="document.getElementById('report-modal').classList.remove('active')" class="w-full bg-indigo-600 text-white py-5 rounded-2xl font-black" data-t="btn_close">إغلاق</button>
+        </div>
+    </div>
+
+    <script>
+        // --- القاموس ---
+        const translations = {
+            ar: { 
+                login_title: "تسجيل الدخول", login_desc: "أهلاً بك في النسخة الكاملة", placeholder_user: "اسم المستخدم", btn_login: "دخول آمن",
+                loading_msg: "جاري تحميل جميع الأنظمة...", btn_start_session: "دخول النظام",
+                nav_ai: "المراقب الذكي", nav_time: "الوقت", nav_pomo: "بومودورو", nav_water: "سجل المياه", nav_tasks: "المهام", nav_stretch: "تمارين", nav_audio: "الأصوات", nav_notes: "مفكرة", nav_health: "نصائح", nav_stats: "إحصائيات", nav_settings: "إعدادات", nav_logout: "خروج",
+                sensors_title: "مستشعرات الجسم", neck: "الرقبة", shoulders: "الكتفين", back: "الظهر", waiting: "في انتظارك...",
+                timer_title: "المؤقت", placeholder_mins: "الدقائق", btn_start: "ابدأ", btn_reset: "تصفير", 
+                alarm_title: "المنبه", alarm_inactive: "لا يوجد منبه نشط", btn_activate_alarm: "تفعيل المنبه", alarm_active: "المنبه قيد التشغيل",
+                btn_work: "عمل (25د)", btn_break: "راحة (5د)", btn_stop: "إيقاف",
+                water_title: "متابع شرب المياه", goal: "الهدف اليومي:",
+                placeholder_task: "أضف مهمة جديدة", btn_add: "إضافة", btn_done: "تم",
+                stretch1_t: "تمرين الأكتاف", stretch1_d: "ارفع أكتافك لأعلى لمدة 5 ثواني ثم كرر 10 مرات.",
+                stretch2_t: "دوران الرقبة", stretch2_d: "حرك رقبتك ببطء في حركة دائرية لفك الضغط.",
+                stretch3_t: "قاعدة 20-20-20", stretch3_d: "كل 20 دقيقة، انظر لشيء يبعد 20 قدم لمدة 20 ثانية.",
+                placeholder_note: "اكتب أفكارك السريعة هنا...", btn_save_note: "حفظ الملاحظة",
+                tip_title: "نصيحة اليوم", tip_content: "شرب المياه قبل القهوة الصباحية يعزز عملية التمثيل الغذائي ويحسن التركيز.",
+                stat_alerts: "التنبيهات", stat_tasks: "المهام المنجزة", btn_report: "عرض التقرير التراكمي",
+                set_sound: "التنبيه الصوتي", set_sens: "حساسية الذكاء", set_lang: "اللغة", btn_dark: "تبديل الوضع الليلي",
+                btn_close: "إغلاق", bad_pos: "عدّل وضعيتك! ⚠️", good_pos: "وضعية سليمة ✅", alert_note: "تم الحفظ بنجاح!"
+            },
+            en: { 
+                login_title: "Sign In", login_desc: "Welcome to the Full Version", placeholder_user: "Enter Username", btn_login: "Secure Login",
+                loading_msg: "Loading all systems...", btn_start_session: "Enter System",
+                nav_ai: "AI Monitor", nav_time: "Time", nav_pomo: "Pomodoro", nav_water: "Hydration", nav_tasks: "Tasks", nav_stretch: "Stretches", nav_audio: "Audio", nav_notes: "Notes", nav_health: "Tips", nav_stats: "Stats", nav_settings: "Settings", nav_logout: "Logout",
+                sensors_title: "Body Sensors", neck: "Neck", shoulders: "Shoulders", back: "Back", waiting: "Waiting for camera...",
+                timer_title: "Timer", placeholder_mins: "Minutes", btn_start: "Start", btn_reset: "Reset", 
+                alarm_title: "Alarm", alarm_inactive: "No active alarm", btn_activate_alarm: "Set Alarm", alarm_active: "Alarm is ON",
+                btn_work: "Work (25m)", btn_break: "Break (5m)", btn_stop: "Stop",
+                water_title: "Water Tracker", goal: "Daily Goal:",
+                placeholder_task: "Add new task", btn_add: "Add", btn_done: "Done",
+                stretch1_t: "Shoulder Shrug", stretch1_d: "Lift shoulders up for 5s and repeat 10 times.",
+                stretch2_t: "Neck Circles", stretch2_d: "Slowly rotate your neck to release tension.",
+                stretch3_t: "20-20-20 Rule", stretch3_d: "Every 20m, look 20ft away for 20s.",
+                placeholder_note: "Write your quick thoughts...", btn_save_note: "Save Note",
+                tip_title: "Daily Tip", tip_content: "Hydrating before morning coffee boosts metabolism and focus.",
+                stat_alerts: "Alerts", stat_tasks: "Tasks Done", btn_report: "View Full Report",
+                set_sound: "Sound Alerts", set_sens: "AI Sensitivity", set_lang: "Language", btn_dark: "Toggle Dark Mode",
+                btn_close: "Close", bad_pos: "Adjust Your Posture! ⚠️", good_pos: "Good Posture ✅", alert_note: "Saved Successfully!"
+            }
+        };
+
+        // --- المتغيرات ---
+        let audioCtx, activeAudio = null, isAppActive = false, totalSeconds = 0, badSeconds = 0, lastAlertTime = 0;
+        let alertsCount = parseInt(localStorage.getItem('z_alerts') || '0');
+        let tasksDone = parseInt(localStorage.getItem('z_tasks_done') || '0');
+        let waterCount = parseInt(localStorage.getItem('z_water') || '0');
+        let aiSensitivity = 0.60;
+        let tInterval, tSecs=0, pomoInterval, pomoSecs=0, alarmTime, alarmOn=false;
+
+        // --- نظام الذكاء الاصطناعي (تحديث المنطق هنا) ---
+        const pose = new Pose({ locateFile: (f) => `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${f}` });
+        pose.setOptions({ modelComplexity: 1, smoothLandmarks: true, minDetectionConfidence: 0.7 });
+
+        pose.onResults(res => {
+            if(!isAppActive) return;
+            const canvas = document.getElementById('canvas'), ctx = canvas.getContext('2d');
+            canvas.width = res.image.width; canvas.height = res.image.height;
+            ctx.save(); ctx.clearRect(0,0, canvas.width, canvas.height); ctx.drawImage(res.image, 0,0, canvas.width, canvas.height);
+            
+            if(res.poseLandmarks) {
+                drawConnectors(ctx, res.poseLandmarks, POSE_CONNECTIONS, {color: '#4f46e5', lineWidth: 4});
+                
+                const nose = res.poseLandmarks[0];
+                const lS = res.poseLandmarks[11];
+                const rS = res.poseLandmarks[12];
+                const shoulderWidth = Math.abs(lS.x - rS.x) || 0.1;
+                
+                // 1. حساب الرقبة (المسافة العمودية)
+                const neckRatio = (((lS.y + rS.y) / 2) - nose.y) / shoulderWidth;
+                const neckHealth = Math.min(100, Math.max(0, (neckRatio / aiSensitivity) * 100));
+                
+                // 2. حساب الكتف (الاستواء/Leveling)
+                const shDiff = Math.abs(lS.y - rS.y);
+                const shHealth = Math.max(0, 100 - (shDiff * 500)); // لو الفرق زاد عن 0.2 البار يصفر
+
+                // 3. حساب الظهر (Hunch/Slump Detection)
+                // نستخدم المسافة بين الأنف ومنتصف الكتفين كدليل على الانحناء للأمام
+                const backHealth = Math.min(100, Math.max(0, (neckRatio / (aiSensitivity * 0.8)) * 100));
+
+                // تحديث البارات
+                document.getElementById('neck-bar').style.width = neckHealth + '%';
+                document.getElementById('sh-bar').style.width = shHealth + '%';
+                document.getElementById('back-bar').style.width = backHealth + '%';
+
+                // الحالة العامة
+                const isBad = (neckHealth < 70 || shHealth < 70);
+                const curLang = document.getElementById('mainHtml').lang;
+                document.getElementById('main-status').innerText = isBad ? translations[curLang].bad_pos : translations[curLang].good_pos;
+                document.getElementById('main-status').className = `mt-8 text-2xl font-black status-badge ${isBad ? 'text-red-500 scale-110' : 'text-emerald-500'}`;
+                document.getElementById('status-dot').className = isBad ? "w-3 h-3 bg-red-500 rounded-full animate-pulse" : "w-3 h-3 bg-emerald-500 rounded-full";
+
+                totalSeconds++; if(isBad) badSeconds++;
+                if(isBad && Date.now() - lastAlertTime > 5000 && document.getElementById('soundToggle').checked) {
+                    playBeep(); alertsCount++; updateStats(); lastAlertTime = Date.now();
+                }
+            }
+            ctx.restore();
+        });
+
+        // --- إدارة الدخول والتنقل ---
+        function handleLogin() {
+            const user = document.getElementById('usernameInput').value;
+            if(!user) return;
+            localStorage.setItem('zf_user', user);
+            document.getElementById('display-user').innerText = user;
+            document.getElementById('auth-screen').style.opacity = '0';
+            setTimeout(() => { document.getElementById('auth-screen').style.display = 'none'; document.getElementById('splash-screen').style.display = 'flex'; }, 800);
+        }
+
+        function switchTab(btn, id) {
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active-tab'));
+            document.getElementById(id).classList.add('active');
+            btn.classList.add('active-tab');
+        }
+
+        function startApp() {
+            document.getElementById('splash-screen').style.opacity = '0';
+            setTimeout(() => document.getElementById('splash-screen').style.display = 'none', 800);
+            isAppActive = true;
+            const cam = new Camera(document.getElementById('webcam'), { 
+                onFrame: async () => { await pose.send({image: document.getElementById('webcam')}); }, 
+                width: 640, height: 480 
+            });
+            cam.start();
+        }
+
+        // --- أدوات الإنتاجية ---
+        function startTimer() { 
+            let m = document.getElementById('timerInput').value; if(!m) return;
+            clearInterval(tInterval); tSecs = m * 60;
+            tInterval = setInterval(() => { if(tSecs<=0){ clearInterval(tInterval); playBeep(); return; } tSecs--; updateTUI(); }, 1000);
+        }
+        function updateTUI(){ 
+            let m=Math.floor(tSecs/60), s=tSecs%60; 
+            let display = `${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`;
+            document.getElementById('timer-display').innerText = display; document.getElementById('mini-timer').innerText = display; 
+        }
+        function resetTimer(){ clearInterval(tInterval); tSecs=0; updateTUI(); }
+
+        function toggleAlarm() {
+            const curLang = document.getElementById('mainHtml').lang;
+            if(!alarmOn) { 
+                alarmTime = document.getElementById('alarmTime').value; if(!alarmTime) return;
+                alarmOn = true; document.getElementById('alarmBtn').innerText = translations[curLang].btn_reset; 
+                document.getElementById('alarm-status-text').innerText = translations[curLang].alarm_active;
+            } else { alarmOn = false; document.getElementById('alarmBtn').innerText = translations[curLang].btn_activate_alarm; document.getElementById('alarm-status-text').innerText = translations[curLang].alarm_inactive; }
+        }
+        setInterval(() => { if(alarmOn) { const n = new Date(); const cur = `${n.getHours().toString().padStart(2,'0')}:${n.getMinutes().toString().padStart(2,'0')}`; if(cur === alarmTime && n.getSeconds() === 0) { playBeep(); alarmOn = false; } } }, 1000);
+
+        function startPomo(m){
+            clearInterval(pomoInterval); pomoSecs = m*60;
+            pomoInterval = setInterval(() => { if(pomoSecs<=0){ clearInterval(pomoInterval); playBeep(); return; } pomoSecs--; let min=Math.floor(pomoSecs/60), sec=pomoSecs%60; document.getElementById('pomo-display').innerText = `${min}:${sec.toString().padStart(2,'0')}`; }, 1000);
+        }
+        function stopPomo(){ clearInterval(pomoInterval); document.getElementById('pomo-display').innerText = "25:00"; }
+
+        function addWater(ml){ waterCount+=ml; updateWaterUI(); }
+        function resetWater(){ waterCount=0; updateWaterUI(); }
+        function updateWaterUI(){ document.getElementById('water-count').innerText = waterCount; document.getElementById('header-water').innerText = waterCount+'ml'; localStorage.setItem('z_water', waterCount); }
+        
+        function addTask(){
+            const v = document.getElementById('taskInput').value; if(!v) return;
+            const curLang = document.getElementById('mainHtml').lang;
+            const li = document.createElement('li'); li.className="p-5 bg-slate-50 rounded-2xl flex justify-between font-bold border dark:bg-slate-700";
+            li.innerHTML = `<span>${v}</span><button onclick="this.parentElement.remove(); tasksDone++; updateStats(); saveTasks();" class="text-emerald-500 font-black">${translations[curLang].btn_done}</button>`;
+            document.getElementById('taskList').appendChild(li); document.getElementById('taskInput').value=""; saveTasks();
+        }
+        function saveTasks(){ let arr=[]; document.querySelectorAll('#taskList li span').forEach(s=>arr.push(s.innerText)); localStorage.setItem('z_tasks_list', JSON.stringify(arr)); }
+
+        function toggleAudio(type) {
+            if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if(activeAudio) { activeAudio.stop(); activeAudio = null; }
+            else {
+                const buffer = audioCtx.createBuffer(1, audioCtx.sampleRate * 2, audioCtx.sampleRate);
+                const out = buffer.getChannelData(0);
+                for(let i=0; i<buffer.length; i++) out[i] = Math.random()*2-1;
+                activeAudio = audioCtx.createBufferSource(); activeAudio.buffer = buffer; activeAudio.loop = true;
+                const filter = audioCtx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = (type==='rain'?400:type==='focus'?800:300);
+                activeAudio.connect(filter); filter.connect(audioCtx.destination); activeAudio.start();
+            }
+        }
+
+        function playBeep(){ if(!audioCtx) audioCtx = new AudioContext(); const o=audioCtx.createOscillator(); o.connect(audioCtx.destination); o.start(); setTimeout(()=>o.stop(),200); }
+        function updateStats(){ document.getElementById('alertStat').innerText = alertsCount; document.getElementById('taskStat').innerText = tasksDone; localStorage.setItem('z_alerts', alertsCount); localStorage.setItem('z_tasks_done', tasksDone); }
+        function saveNote(){ localStorage.setItem('z_note', document.getElementById('quickNote').value); alert(translations[document.getElementById('mainHtml').lang].alert_note); }
+        function updateSensitivity(v){ aiSensitivity = parseFloat(v); document.getElementById('sensVal').innerText = v; }
+        
+        function changeLanguage(lang) {
+            document.getElementById('mainHtml').lang = lang;
+            document.getElementById('mainHtml').dir = lang === 'ar' ? 'rtl' : 'ltr';
+            document.querySelectorAll('[data-t]').forEach(el => {
+                const key = el.getAttribute('data-t');
+                if(translations[lang][key]) el.innerText = translations[lang][key];
+            });
+            document.querySelectorAll('[data-tp]').forEach(el => {
+                const key = el.getAttribute('data-tp');
+                if(translations[lang][key]) el.placeholder = translations[lang][key];
+            });
+            lucide.createIcons();
+        }
+
+        function logout() { localStorage.removeItem('zf_user'); location.reload(); }
+
+        function generateReport() {
+            let score = totalSeconds > 0 ? Math.round(100 - ((badSeconds/totalSeconds)*100)) : 100;
+            document.getElementById('repScore').innerText = score + '%';
+            document.getElementById('report-modal').classList.add('active');
+        }
+
+        window.onload = () => {
+            const savedUser = localStorage.getItem('zf_user');
+            if(savedUser) { document.getElementById('auth-screen').style.display = 'none'; document.getElementById('splash-screen').style.display = 'flex'; document.getElementById('display-user').innerText = savedUser; }
+            updateWaterUI(); updateStats();
+            document.getElementById('quickNote').value = localStorage.getItem('z_note') || "";
+            const savedTasks = JSON.parse(localStorage.getItem('z_tasks_list') || '[]');
+            savedTasks.forEach(t => {
+                const li = document.createElement('li'); li.className="p-5 bg-slate-50 rounded-2xl flex justify-between font-bold border dark:bg-slate-700";
+                li.innerHTML = `<span>${t}</span><button onclick="this.parentElement.remove();" class="text-emerald-500 font-black">Done</button>`;
+                document.getElementById('taskList').appendChild(li);
+            });
+            changeLanguage('ar');
+        };
+    </script>
+</body>
+</html>
